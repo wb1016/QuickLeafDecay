@@ -5,6 +5,7 @@
   "mixins": [
     "ChunkSerializerMixin",
     "AbstractLeavesBlockMixin",
+    "FallingParticlesLeavesBlockMixin",
     "PackedTicksMixin",
     "ServerWorldMixin",
     "WorldChunkMixin"

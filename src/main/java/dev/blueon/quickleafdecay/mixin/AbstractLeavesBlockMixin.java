@@ -10,6 +10,7 @@ import net.minecraft.tags.TagKey;
 import dev.blueon.quickleafdecay.FeatureControl.PersistentLeavesBehavior;
 import dev.blueon.quickleafdecay.QuickLeafDecay;
 import dev.blueon.quickleafdecay.mixin_helper.AbstractLeavesBlockMixinAccessor;
+import dev.blueon.quickleafdecay.mixin_helper.FallingParticlesLeavesBlockAccessor;
 import dev.blueon.quickleafdecay.mixin_helper.ServerWorldMixinAccessor;
 
 import org.jetbrains.annotations.NotNull;
@@ -67,9 +68,6 @@ abstract class AbstractLeavesBlockMixin extends Block implements AbstractLeavesB
 
 	@Shadow
 	protected abstract boolean decaying(BlockState state);
-
-	@Shadow
-	protected abstract void spawnFallingLeavesParticle(net.minecraft.world.level.Level level, BlockPos pos, RandomSource random);
 
 	private AbstractLeavesBlockMixin() {
         //noinspection DataFlowIssue
@@ -239,19 +237,19 @@ abstract class AbstractLeavesBlockMixin extends Block implements AbstractLeavesB
 		return true;
 	}
 
-    @WrapOperation(
+    	@WrapOperation(
 		method = "tick",
 		at = @At(
 			value = "INVOKE",
-			target = "Lnet/minecraft/server/level/ServerLevel;setBlock(Lnet/minecraft/core/BlockPos;" +
-				"Lnet/minecraft/world/level/block/state/BlockState;I)Z"
+			target = "Lnet/minecraft/server/level/ServerLevel;setBlockAndUpdate(Lnet/minecraft/core/BlockPos;" +
+				"Lnet/minecraft/world/level/block/state/BlockState;)Z"
 		)
 	)
 	private boolean tryAcceleratingDecay(
-		ServerLevel world, BlockPos pos, BlockState newState, int flags, Operation<Boolean> original,
+		ServerLevel world, BlockPos pos, BlockState newState, Operation<Boolean> original,
 		BlockState oldState, ServerLevel duplicate1, BlockPos duplicate2, RandomSource random
 	) {
-		final boolean originalReturn = original.call(world, pos, newState, flags);
+		final boolean originalReturn = original.call(world, pos, newState);
 
 		// checking that the old state cannot decay is important for trees that generate with
 		// leaves with incorrect distances
@@ -296,8 +294,11 @@ abstract class AbstractLeavesBlockMixin extends Block implements AbstractLeavesB
 
 	@Unique
 	private void trySpawningDecayEffects(BlockState state, ServerLevel world, BlockPos pos) {
-		if (shouldDoDecayingLeavesEffects()) {
-			this.spawnFallingLeavesParticle(world, pos, world.getRandom());
+		if (
+			shouldDoDecayingLeavesEffects() &&
+			(Object) this instanceof FallingParticlesLeavesBlockAccessor leavesBlock
+		) {
+			leavesBlock.quickleafdecay$spawnFallingLeavesParticle(world, pos, world.getRandom());
 		}
 	}
 }
