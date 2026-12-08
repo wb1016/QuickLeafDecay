@@ -192,21 +192,28 @@ abstract class AbstractLeavesBlockMixin extends Block implements AbstractLeavesB
 		return state.is(BlockTags.PREVENTS_NEARBY_LEAF_DECAY);
 	}
 
+	// since 26.4, getOptionalDistanceAt uses getValueOrElse(DISTANCE, null) instead of
+	// hasProperty(DISTANCE) + getValue(DISTANCE), so we wrap that call instead
 	@WrapOperation(
 		method = "getOptionalDistanceAt",
 		at = @At(
 			value = "INVOKE",
-			target = "Lnet/minecraft/world/level/block/state/BlockState;hasProperty(Lnet/minecraft/world/level/block/state/properties/Property;)Z"
+			target = "Lnet/minecraft/world/level/block/state/BlockState;getValueOrElse(" +
+				"Lnet/minecraft/world/level/block/state/properties/Property;Ljava/lang/Comparable;)" +
+				"Ljava/lang/Comparable;"
 		)
 	)
-	private static boolean matchLeaves(
-		BlockState otherLeavesState, Property<?> property, Operation<Boolean> original
+	@Nullable
+	private static Comparable<?> matchLeaves(
+		BlockState otherLeavesState, Property<?> property, @Nullable Comparable<?> fallback,
+		Operation<Comparable<?>> original
 	) {
-		if (
-			!original.call(otherLeavesState, property) ||
-			currentLeaves.get().isEmpty()
-		) {
-			return false;
+		@Nullable
+		final Comparable<?> distance = original.call(otherLeavesState, property, fallback);
+
+		// `distance` is null when the other state has no distance property
+		if (distance == null || currentLeaves.get().isEmpty()) {
+			return null;
 		}
 
 		final BlockState currentLeavesState = currentLeaves.get().get();
@@ -221,20 +228,20 @@ abstract class AbstractLeavesBlockMixin extends Block implements AbstractLeavesB
 				persistentBehavior == PersistentLeavesBehavior.IGNORE &&
 					(!currentPersistent && otherPersistent)
 			) {
-				return false;
+				return null;
 			} else if (
 				persistentBehavior == PersistentLeavesBehavior.MATCH_ALL &&
 					(currentPersistent || otherPersistent)
 			) {
-				return true;
+				return distance;
 			}
 		}
 
-		if (shouldMatchLeavesTypes()) {
-            return leavesMatch(otherLeavesState, currentLeavesState);
+		if (shouldMatchLeavesTypes() && !leavesMatch(otherLeavesState, currentLeavesState)) {
+			return null;
 		}
 
-		return true;
+		return distance;
 	}
 
     	@WrapOperation(

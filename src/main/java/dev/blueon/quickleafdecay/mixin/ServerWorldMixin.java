@@ -30,7 +30,7 @@ abstract class ServerWorldMixin extends Level implements ServerLevelAccessor, Se
 
     private ServerWorldMixin() {
         //noinspection DataFlowIssue
-        super(null, null, null, null, false, false, 0, 0);
+        super(null, null, null, null, false, 0);
         throw new IllegalStateException("Dummy constructor called!");
     }
 
